@@ -5,30 +5,11 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="c7e6c3bc-23c5-4ae5-a26d-ef333cefefba" name="Changes" comment="">
-      <change afterPath="$PROJECT_DIR$/App.jsx" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/eas.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/ThemeContext.js" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/components/BottomBar.jsx" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/components/FrequencyChart.jsx" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/components/Header.jsx" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/components/HistoryModal.jsx" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/components/ListResult.jsx" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/components/NumberItem.jsx" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/components/RandomNumber.jsx" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/constants.js" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/hooks/usePersistedDone.js" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/hooks/useRandomNumberLogic.js" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/theme.js" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/utils/shuffleArray.js" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/utils/storage.js" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/App.js" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/app.json" beforeDir="false" afterPath="$PROJECT_DIR$/app.json" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/assets/icon.png" beforeDir="false" afterPath="$PROJECT_DIR$/assets/icon.png" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/index.js" beforeDir="false" afterPath="$PROJECT_DIR$/index.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/package-lock.json" beforeDir="false" afterPath="$PROJECT_DIR$/package-lock.json" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/package.json" beforeDir="false" afterPath="$PROJECT_DIR$/package.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/components/HistoryModal.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/components/HistoryModal.jsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/components/RandomNumber.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/components/RandomNumber.jsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/hooks/useRandomNumberLogic.js" beforeDir="false" afterPath="$PROJECT_DIR$/src/hooks/useRandomNumberLogic.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/utils/storage.js" beforeDir="false" afterPath="$PROJECT_DIR$/src/utils/storage.js" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -128,6 +109,12 @@
       <workItem from="1771589081235" duration="3567000" />
       <workItem from="1771602825254" duration="74000" />
       <workItem from="1771603513930" duration="842000" />
+      <workItem from="1771665222825" duration="547000" />
+      <workItem from="1771929883575" duration="5674000" />
+      <workItem from="1771938803089" duration="224000" />
+      <workItem from="1771943523134" duration="900000" />
+      <workItem from="1772185981169" duration="11000" />
+      <workItem from="1772186017380" duration="24000" />
     </task>
     <servers />
   </component>

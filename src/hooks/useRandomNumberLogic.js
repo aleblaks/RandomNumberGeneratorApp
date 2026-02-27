@@ -7,7 +7,7 @@
 // - stato dei numeri generati, parametri, opzioni di visualizzazione
 // - algoritmo di generazione (estrazione a gap)
 // - caricamento/salvataggio su storage
-// - storico delle estrazioni
+// - storico delle estrazioni (inclusa rinomina)
 // ─────────────────────────────────────────────
 
 import { useState, useEffect, useCallback } from "react";
@@ -20,6 +20,7 @@ import {
   addToHistory,
   loadHistory,
   removeFromHistory,
+  renameHistoryEntry,
   clearHistory,
 } from "../utils/storage";
 
@@ -36,17 +37,15 @@ export function useRandomNumberLogic() {
   const [portaInBasso, setPortaInBasso] = useState(false);
 
   // ─── Stato UI ────────────────────────────────
-  const [loaded, setLoaded] = useState(false); // evita render prima che i dati siano pronti
-  const [doneCount, setDoneCount] = useState(0); // conteggio "fatti" ricevuto da ListResult
+  const [loaded, setLoaded] = useState(false);
+  const [doneCount, setDoneCount] = useState(0);
 
   // ─── Storico ─────────────────────────────────
   const [history, setHistory] = useState([]);
   const [showHistory, setShowHistory] = useState(false);
 
-  // Distanza tra un numero e l'altro nell'estrazione (calcolata in tempo reale)
   const gap = numeriRichiesti > 0 ? Math.floor(range / numeriRichiesti) : 0;
 
-  // Al primo avvio: carica l'ultima estrazione e lo storico dal dispositivo.
   useEffect(() => {
     (async () => {
       const saved = await loadResult();
@@ -61,19 +60,13 @@ export function useRandomNumberLogic() {
     })();
   }, []);
 
-  // Genera una nuova estrazione casuale con l'algoritmo a gap:
-  // divide il range in fasce uguali ed estrae un numero da ciascuna.
-  // Questo garantisce distribuzione omogenea su tutto il range.
   const handleGenera = useCallback(async () => {
     if (numeriRichiesti <= 0 || range <= 0) {
       Alert.alert("Errore", "Inserisci valori validi maggiori di zero.");
       return;
     }
     if (numeriRichiesti > range) {
-      Alert.alert(
-        "Errore",
-        "I numeri richiesti superano il range disponibile.",
-      );
+      Alert.alert("Errore", "I numeri richiesti superano il range disponibile.");
       return;
     }
 
@@ -82,10 +75,8 @@ export function useRandomNumberLogic() {
     let max = gap;
 
     for (let i = 0; i < numeriRichiesti; i++) {
-      // Nell'ultima fascia usa il range completo come massimo
       const clampedMax = i === numeriRichiesti - 1 ? range : max;
       let randomNumber;
-      // Evita duplicati (raro ma possibile nelle fasce strette)
       do {
         randomNumber = Math.floor(Math.random() * (clampedMax - min + 1)) + min;
       } while (tempNumeri.some((n) => n.number === randomNumber));
@@ -98,37 +89,30 @@ export function useRandomNumberLogic() {
     setNumeri(numeriMischiati);
     setDoneCount(0);
 
-    // Salva l'estrazione corrente e aggiorna lo storico
     await saveResult(numeriMischiati, numeriRichiesti, range);
-    const updatedHistory = await addToHistory(
-      numeriMischiati,
-      numeriRichiesti,
-      range,
-    );
+    const updatedHistory = await addToHistory(numeriMischiati, numeriRichiesti, range);
     setHistory(updatedHistory);
   }, [numeriRichiesti, range, gap]);
 
-  // Cancella l'estrazione corrente dopo conferma utente.
   const handleCancella = useCallback(() => {
     Alert.alert(
-      "Cancella risultati",
-      "Sei sicuro di voler cancellare l'estrazione?",
-      [
-        { text: "Annulla", style: "cancel" },
-        {
-          text: "Cancella",
-          style: "destructive",
-          onPress: async () => {
-            setNumeri([]);
-            setDoneCount(0);
-            await clearResult();
+        "Cancella risultati",
+        "Sei sicuro di voler cancellare l'estrazione?",
+        [
+          { text: "Annulla", style: "cancel" },
+          {
+            text: "Cancella",
+            style: "destructive",
+            onPress: async () => {
+              setNumeri([]);
+              setDoneCount(0);
+              await clearResult();
+            },
           },
-        },
-      ],
+        ]
     );
   }, []);
 
-  // Ricarica un'estrazione dallo storico come estrazione corrente.
   const handleRestoreFromHistory = useCallback(async (entry) => {
     setNumeri(entry.numeri);
     setNumeriRichiesti(entry.numeriRichiesti);
@@ -138,32 +122,35 @@ export function useRandomNumberLogic() {
     await saveResult(entry.numeri, entry.numeriRichiesti, entry.range);
   }, []);
 
-  // Rimuove una singola voce dallo storico.
   const handleRemoveFromHistory = useCallback(async (id) => {
     const updated = await removeFromHistory(id);
     setHistory(updated);
   }, []);
 
-  // Svuota l'intero storico dopo conferma utente.
+  // Rinomina una voce dello storico — il nome è opzionale, stringa vuota = nessun nome
+  const handleRenameHistoryEntry = useCallback(async (id, name) => {
+    const updated = await renameHistoryEntry(id, name);
+    setHistory(updated);
+  }, []);
+
   const handleClearHistory = useCallback(() => {
     Alert.alert(
-      "Cancella storico",
-      "Sei sicuro di voler cancellare tutto lo storico?",
-      [
-        { text: "Annulla", style: "cancel" },
-        {
-          text: "Cancella",
-          style: "destructive",
-          onPress: async () => {
-            await clearHistory();
-            setHistory([]);
+        "Cancella storico",
+        "Sei sicuro di voler cancellare tutto lo storico?",
+        [
+          { text: "Annulla", style: "cancel" },
+          {
+            text: "Cancella",
+            style: "destructive",
+            onPress: async () => {
+              await clearHistory();
+              setHistory([]);
+            },
           },
-        },
-      ],
+        ]
     );
   }, []);
 
-  // Handler per i TextInput: converte stringa → numero, gestisce NaN.
   const handleChangeNumeri = useCallback((v) => {
     const parsed = parseInt(v, 10);
     setNumeriRichiesti(isNaN(parsed) ? "" : parsed);
@@ -175,7 +162,6 @@ export function useRandomNumberLogic() {
   }, []);
 
   return {
-    // Stato
     numeriRichiesti,
     range,
     numeri,
@@ -186,18 +172,17 @@ export function useRandomNumberLogic() {
     gap,
     history,
     showHistory,
-    // Setter
     setOrdina,
     setPortaInBasso,
     setDoneCount,
     setShowHistory,
-    // Azioni
     handleGenera,
     handleCancella,
     handleChangeNumeri,
     handleChangeRange,
     handleRestoreFromHistory,
     handleRemoveFromHistory,
+    handleRenameHistoryEntry,
     handleClearHistory,
   };
 }

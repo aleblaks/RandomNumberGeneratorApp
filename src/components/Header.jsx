@@ -1,7 +1,12 @@
 // ─────────────────────────────────────────────
 // Header.jsx
-// Intestazione dell'app con inputs, bottoni azione e opzioni.
-// Aggiunto: bottone storico, toggle dark mode.
+// Intestazione dell'app con:
+//   - Input per impostare quanti numeri estrarre e il range massimo
+//   - Indicatore "gap" (calcolato automaticamente, solo informativo)
+//   - Bottoni Genera / Cancella
+//   - Toggle dark mode e pulsante storico (con badge)
+//   - Opzioni di visualizzazione (ordina, porta in basso)
+//
 // Usa memo() per evitare re-render se le props non cambiano.
 // ─────────────────────────────────────────────
 
@@ -14,7 +19,25 @@ import {
   Switch,
   StyleSheet,
 } from "react-native";
+// Switch: componente nativo toggle on/off (come l'interruttore del telefono).
 import { useTheme } from "../ThemeContext";
+
+// ─── Componente ───────────────────────────────
+// Props:
+//   numeriRichiesti    → valore corrente dell'input "quanti numeri"
+//   range              → valore corrente dell'input "range massimo"
+//   gap                → distanza media tra numeri (calcolata dall'hook, solo display)
+//   ordina             → stato del toggle "ordina crescente"
+//   portaInBasso       → stato del toggle "porta selezionati in basso"
+//   hasNumeri          → booleano — se true mostra il bottone Cancella e le opzioni
+//   historyCount       → numero di estrazioni nello storico (per il badge)
+//   onChangeNumeri     → callback per l'input numeri
+//   onChangeRange      → callback per l'input range
+//   onGenera           → callback per il bottone Genera
+//   onCancella         → callback per il bottone Cancella
+//   onOrdinaChange     → callback per il toggle ordina
+//   onPortaInBassoChange → callback per il toggle portaInBasso
+//   onOpenHistory      → callback per aprire il modale storico
 
 const Header = memo(
   ({
@@ -24,27 +47,33 @@ const Header = memo(
     ordina,
     portaInBasso,
     hasNumeri,
-    historyCount, // quante voci ci sono nello storico (per mostrare il badge)
+    historyCount,
     onChangeNumeri,
     onChangeRange,
     onGenera,
     onCancella,
     onOrdinaChange,
     onPortaInBassoChange,
-    onOpenHistory, // callback per aprire il modale storico
+    onOpenHistory,
   }) => {
+    // useTheme restituisce: theme (colori), isDark (booleano), toggleTheme (funzione)
     const { theme, isDark, toggleTheme } = useTheme();
     const styles = makeStyles(theme);
 
     return (
       <View style={styles.header}>
-        {/* Riga superiore: titolo + pulsanti storico e dark mode */}
+
+        {/* ── Riga superiore: titolo + azioni ──────── */}
         <View style={styles.topRow}>
           <Text style={styles.title}>Random Number Generator</Text>
+
           <View style={styles.topActions}>
-            {/* Bottone storico con badge numerico */}
+            {/* Bottone storico: apre il modale con le estrazioni passate */}
             <TouchableOpacity style={styles.iconBtn} onPress={onOpenHistory}>
               <Text style={styles.iconBtnText}>🕐</Text>
+
+              {/* Badge numerico: appare solo se c'è almeno una voce nello storico.
+                  Mostra il numero di voci, con "9+" se superano 9 (per non sforare il badge). */}
               {historyCount > 0 && (
                 <View style={styles.badge}>
                   <Text style={styles.badgeText}>
@@ -54,25 +83,30 @@ const Header = memo(
               )}
             </TouchableOpacity>
 
-            {/* Toggle dark mode */}
+            {/* Bottone dark/light mode: mostra ☀️ se siamo in dark mode, 🌙 se in light.
+                Logica intuitiva: mostra l'icona verso cui stai per passare. */}
             <TouchableOpacity style={styles.iconBtn} onPress={toggleTheme}>
               <Text style={styles.iconBtnText}>{isDark ? "☀️" : "🌙"}</Text>
             </TouchableOpacity>
           </View>
         </View>
 
-        {/* Input: numero di numeri da estrarre e range massimo */}
+
+        {/* ── Input: numeri e range ─────────────────── */}
         <View style={styles.inputRow}>
           <View style={styles.inputGroup}>
             <Text style={styles.label}>Numeri da estrarre</Text>
+            {/* keyboardType="numeric": apre la tastiera numerica sul mobile */}
             <TextInput
               style={styles.input}
               keyboardType="numeric"
+              // TextInput vuole sempre una stringa come value → convertiamo con String()
               value={String(numeriRichiesti)}
-              onChangeText={onChangeNumeri}
+              onChangeText={onChangeNumeri} // chiamata ad ogni carattere digitato
               placeholderTextColor={theme.textMuted}
             />
           </View>
+
           <View style={styles.inputGroup}>
             <Text style={styles.label}>Range massimo</Text>
             <TextInput
@@ -85,16 +119,23 @@ const Header = memo(
           </View>
         </View>
 
-        {/* Gap calcolato automaticamente (informativo) */}
+
+        {/* ── Gap calcolato ─────────────────────────── */}
+        {/* Informazione derivata (range / numeriRichiesti), non modificabile dall'utente.
+            Serve per avere un'idea di quanto siano "distanziati" i numeri nell'estrazione. */}
         <Text style={styles.gapText}>
           Uno ogni: <Text style={styles.gapBold}>{gap}</Text>
         </Text>
 
-        {/* Bottoni Genera / Cancella */}
+
+        {/* ── Bottoni Genera / Cancella ─────────────── */}
         <View style={styles.buttonRow}>
           <TouchableOpacity style={styles.btnPrimary} onPress={onGenera}>
             <Text style={styles.btnPrimaryText}>Genera</Text>
           </TouchableOpacity>
+
+          {/* Cancella: mostrato SOLO se ci sono numeri estratti (hasNumeri).
+              Non ha senso mostrare "Cancella" se non c'è nulla da cancellare. */}
           {hasNumeri && (
             <TouchableOpacity style={styles.btnDanger} onPress={onCancella}>
               <Text style={styles.btnDangerText}>Cancella</Text>
@@ -102,14 +143,22 @@ const Header = memo(
           )}
         </View>
 
-        {/* Opzioni di visualizzazione (visibili solo se ci sono numeri) */}
+
+        {/* ── Opzioni di visualizzazione ────────────── */}
+        {/* Visibili SOLO se ci sono numeri: non ha senso configurare
+            l'ordinamento di una lista vuota. */}
         {hasNumeri && (
           <View style={styles.optionBox}>
             <Text style={styles.optionTitle}>Opzioni di visualizzazione</Text>
+
+            {/* Toggle: ordina i numeri in ordine crescente */}
             <View style={styles.optionRow}>
               <Text style={styles.optionLabel}>Ordina crescente</Text>
+              {/* Switch: value = stato corrente, onValueChange = callback al cambio */}
               <Switch value={ordina} onValueChange={onOrdinaChange} />
             </View>
+
+            {/* Toggle: sposta i numeri "fatti" in fondo alla lista */}
             <View style={styles.optionRow}>
               <Text style={styles.optionLabel}>Porta selezionati in basso</Text>
               <Switch
@@ -119,6 +168,7 @@ const Header = memo(
             </View>
           </View>
         )}
+
       </View>
     );
   },
@@ -126,16 +176,20 @@ const Header = memo(
 
 export default Header;
 
+
+// ─── Stili ────────────────────────────────────
 const makeStyles = (theme) =>
   StyleSheet.create({
     header: {
       padding: 20,
-      alignItems: "center",
+      alignItems: "center", // centra orizzontalmente tutti gli elementi
     },
+
+    // Riga superiore: titolo a sinistra, azioni a destra
     topRow: {
       flexDirection: "row",
       alignItems: "center",
-      justifyContent: "space-between",
+      justifyContent: "space-between", // spinge titolo a sx, azioni a dx
       width: "100%",
       marginBottom: 20,
     },
@@ -143,51 +197,56 @@ const makeStyles = (theme) =>
       fontSize: 20,
       fontWeight: "700",
       color: theme.textPrimary,
-      flex: 1,
+      flex: 1, // occupa tutto lo spazio rimasto, lasciando posto alle icone
     },
     topActions: {
       flexDirection: "row",
       gap: 8,
     },
+
+    // Bottone icona (cerchio con emoji)
     iconBtn: {
       width: 40,
       height: 40,
-      borderRadius: 20,
+      borderRadius: 20,          // width/2 = cerchio perfetto
       backgroundColor: theme.surface,
       borderWidth: 1,
       borderColor: theme.border,
       alignItems: "center",
       justifyContent: "center",
-      position: "relative", // serve per il badge
+      position: "relative",      // necessario per posizionare il badge in modo assoluto rispetto a questo elemento
     },
     iconBtnText: {
       fontSize: 18,
     },
-    // Badge con il numero di voci nello storico
+
+    // Badge: piccolo pallino in alto a destra del bottone storico
     badge: {
-      position: "absolute",
-      top: -4,
-      right: -4,
+      position: "absolute", // posizionato relativamente all'iconBtn (che ha position:"relative")
+      top: -4,              // fuoriesce un po' oltre il bordo superiore
+      right: -4,            // fuoriesce un po' oltre il bordo destro
       backgroundColor: theme.blue,
       borderRadius: 8,
       minWidth: 16,
       height: 16,
       alignItems: "center",
       justifyContent: "center",
-      paddingHorizontal: 3,
+      paddingHorizontal: 3, // padding extra per "9+" che è più largo di un singolo numero
     },
     badgeText: {
       color: "#fff",
       fontSize: 9,
       fontWeight: "700",
     },
+
+    // Riga degli input (numeri e range affiancati)
     inputRow: {
       flexDirection: "row",
       gap: 20,
       marginBottom: 8,
     },
     inputGroup: {
-      alignItems: "center",
+      alignItems: "center", // centra label e input verticalmente
     },
     label: {
       fontSize: 13,
@@ -196,7 +255,7 @@ const makeStyles = (theme) =>
     },
     input: {
       backgroundColor: theme.surface,
-      borderRadius: 50,
+      borderRadius: 50,    // forma pillola
       width: 80,
       height: 40,
       textAlign: "center",
@@ -206,6 +265,7 @@ const makeStyles = (theme) =>
       borderColor: theme.borderInput,
       color: theme.textPrimary,
     },
+
     gapText: {
       fontSize: 14,
       color: theme.textSecondary,
@@ -215,6 +275,7 @@ const makeStyles = (theme) =>
       fontWeight: "700",
       color: theme.textPrimary,
     },
+
     buttonRow: {
       flexDirection: "row",
       gap: 12,
@@ -242,6 +303,8 @@ const makeStyles = (theme) =>
       fontWeight: "700",
       fontSize: 15,
     },
+
+    // Riquadro opzioni di visualizzazione
     optionBox: {
       width: "100%",
       backgroundColor: theme.surface,
@@ -256,6 +319,7 @@ const makeStyles = (theme) =>
       marginBottom: 10,
       color: theme.textPrimary,
     },
+    // Ogni riga opzione: label a sinistra, switch a destra
     optionRow: {
       flexDirection: "row",
       justifyContent: "space-between",

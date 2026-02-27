@@ -1,11 +1,15 @@
 // ─────────────────────────────────────────────
 // HistoryModal.jsx
 // Modale che mostra lo storico delle estrazioni passate.
-// Ogni voce mostra: data, parametri usati, e i numeri estratti.
-// L'utente può ripristinare un'estrazione passata o eliminarla.
+//
+// Ogni voce mostra: nome (opzionale), data, parametri, anteprima numeri.
+// L'utente può: rinominare, ripristinare, eliminare ogni voce,
+// oppure cancellare tutto lo storico in una volta.
+//
+// In cima alla lista compare il FrequencyChart (se ci sono almeno 2 estrazioni).
 // ─────────────────────────────────────────────
 
-import { memo } from "react";
+import { memo, useState } from "react";
 import {
   Modal,
   View,
@@ -13,14 +17,25 @@ import {
   FlatList,
   TouchableOpacity,
   StyleSheet,
+  TextInput,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "../ThemeContext";
 import FrequencyChart from "./FrequencyChart";
 
-// Calcola il peso in memoria dello storico serializzato in JSON.
-// JSON.stringify converte l'array in stringa → ogni carattere = 1 byte (UTF-8 ASCII).
-// Mostra "x B", "x KB" o "x MB" a seconda della dimensione.
+
+// ─── Funzione di utilità: formatSize ──────────
+/**
+ * Calcola il peso in memoria dello storico serializzato come JSON.
+ * Utile per dare all'utente un'idea di quanto spazio occupa sullo storage.
+ *
+ * Come funziona:
+ *   JSON.stringify(history) → converte l'array in stringa
+ *   new TextEncoder().encode(...) → converte la stringa in bytes (Uint8Array)
+ *   .length → conta i byte
+ *
+ * Nota: per testo ASCII (che è il nostro caso, numeri e date) ogni carattere = 1 byte.
+ */
 function formatSize(history) {
   const bytes = new TextEncoder().encode(JSON.stringify(history)).length;
   if (bytes < 1024) return `${bytes} B`;
@@ -28,28 +43,117 @@ function formatSize(history) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-// Formatta una data ISO (es. "2024-03-15T10:30:00.000Z") in formato leggibile.
-// es. → "15 mar 2024, 10:30"
+// ─── Funzione di utilità: formatDate ──────────
+/**
+ * Converte una data ISO (es. "2024-03-15T10:30:00.000Z")
+ * in formato leggibile (es. "15 mar 2024, 10:30").
+ *
+ * toLocaleString con le opzioni specificate formatta la data
+ * secondo la locale italiana ("it-IT").
+ */
 function formatDate(isoString) {
   const date = new Date(isoString);
   return date.toLocaleString("it-IT", {
     day: "2-digit",
-    month: "short",
+    month: "short",  // "short" = abbreviazione del mese ("mar", "apr"...)
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
   });
 }
 
-const HistoryModal = memo(
-  ({ visible, history, onClose, onRestore, onRemove, onClearAll }) => {
-    const { theme } = useTheme();
-    const styles = makeStyles(theme);
 
-    // Render di ogni voce dello storico
-    const renderEntry = ({ item }) => (
+// ─── Componente ───────────────────────────────
+// Props:
+//   visible   → booleano — controlla se il modale è aperto o chiuso
+//   history   → array delle estrazioni passate
+//   onClose   → callback per chiudere il modale
+//   onRestore → callback per ripristinare un'estrazione (riceve l'intero item)
+//   onRemove  → callback per eliminare una voce (riceve l'id)
+//   onRename  → callback per rinominare una voce (riceve id e nuovo nome)
+//   onClearAll → callback per cancellare tutto lo storico
+
+const HistoryModal = memo(({
+  visible,
+  history,
+  onClose,
+  onRestore,
+  onRemove,
+  onClearAll,
+  onRename,
+}) => {
+  const { theme } = useTheme();
+  const styles = makeStyles(theme);
+
+  // editingId: tiene traccia di quale voce è in modalità "modifica nome".
+  // null = nessuna voce in modifica.
+  // Quando l'utente tocca il nome di una voce, editingId viene impostato all'id di quella voce,
+  // e il testo statico viene sostituito da un TextInput.
+  const [editingId, setEditingId] = useState(null);
+
+  // editingName: il testo corrente nell'input durante la modifica.
+  // Separato da editingId perché il nome può essere modificato carattere per carattere
+  // senza dover re-impostare editingId.
+  const [editingName, setEditingName] = useState("");
+
+  /**
+   * Conferma la rinomina: chiama onRename con id e nome trimm-ato (senza spazi iniziali/finali),
+   * poi esce dalla modalità edit resettando editingId.
+   */
+  const confirmRename = (id) => {
+    onRename(id, editingName.trim()); // .trim() rimuove spazi in eccesso
+    setEditingId(null);               // chiude la modalità edit
+  };
+
+
+  // ─── renderEntry: render di ogni voce dello storico ───
+  // Funzione chiamata da FlatList per ogni elemento dell'array history.
+  const renderEntry = ({ item }) => {
+    const isEditing = editingId === item.id; // questa voce è in modalità edit?
+
+    return (
       <View style={styles.entry}>
-        {/* Intestazione: data e parametri */}
+
+        {/* ── Nome della voce ──
+            Se isEditing: mostra un TextInput per modificare il nome.
+            Altrimenti: mostra il nome come testo toccabile. */}
+        {isEditing ? (
+          <View style={styles.nameEditRow}>
+            <TextInput
+              style={styles.nameInput}
+              value={editingName}
+              onChangeText={setEditingName}
+              placeholder="Nome estrazione..."
+              placeholderTextColor={theme.textMuted}
+              autoFocus        // apre automaticamente la tastiera quando compare
+              returnKeyType="done"    // il tasto invio si chiama "Fine" sulla tastiera
+              onSubmitEditing={() => confirmRename(item.id)} // conferma premendo invio
+            />
+            <TouchableOpacity
+              style={styles.nameConfirmBtn}
+              onPress={() => confirmRename(item.id)}
+            >
+              <Text style={styles.nameConfirmText}>OK</Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          // Toccare il nome apre la modalità edit:
+          // imposta editingId all'id di questa voce e pre-popola editingName
+          // col nome corrente (o stringa vuota se non ha nome).
+          <TouchableOpacity
+            onPress={() => {
+              setEditingId(item.id);
+              setEditingName(item.name || ""); // || "" evita undefined nell'input
+            }}
+          >
+            {/* Stile diverso se il nome è presente o è solo il placeholder */}
+            <Text style={item.name ? styles.entryName : styles.entryNamePlaceholder}>
+              {item.name || "Tocca per aggiungere un nome…"}
+            </Text>
+          </TouchableOpacity>
+        )}
+
+        {/* ── Intestazione: data e parametri ── */}
         <View style={styles.entryHeader}>
           <Text style={styles.entryDate}>{formatDate(item.date)}</Text>
           <Text style={styles.entryParams}>
@@ -57,90 +161,110 @@ const HistoryModal = memo(
           </Text>
         </View>
 
-        {/* Anteprima dei numeri estratti (mostra max 10, poi "...") */}
+        {/* ── Anteprima numeri ──
+            Mostra al massimo 10 numeri per non occupare troppo spazio.
+            Se ce ne sono più di 10, aggiunge "…" alla fine. */}
         <Text style={styles.entryNumbers} numberOfLines={2}>
           {item.numeri
-            .map((n) => n.number)
-            .slice(0, 10)
-            .join(", ")}
+            .map((n) => n.number)  // estrae solo il numero da ogni oggetto { number, index }
+            .slice(0, 10)          // prende i primi 10
+            .join(", ")}           // li unisce con virgola: "3, 7, 12, ..."
           {item.numeri.length > 10 ? "…" : ""}
         </Text>
 
-        {/* Azioni sulla voce */}
+        {/* ── Azioni sulla voce ── */}
         <View style={styles.entryActions}>
+          {/* Ripristina: ricarica questa estrazione come estrazione corrente */}
           <TouchableOpacity
             style={[styles.btn, styles.btnRestore]}
-            onPress={() => onRestore(item)}
+            onPress={() => onRestore(item)} // passa l'intero item (serve i numeri, range, ecc.)
           >
             <Text style={styles.btnRestoreText}>Ripristina</Text>
           </TouchableOpacity>
+
+          {/* Elimina: rimuove questa voce dallo storico */}
           <TouchableOpacity
             style={[styles.btn, styles.btnRemove]}
-            onPress={() => onRemove(item.id)}
+            onPress={() => onRemove(item.id)} // basta l'id per identificarla
           >
             <Text style={styles.btnRemoveText}>Elimina</Text>
           </TouchableOpacity>
         </View>
+
       </View>
     );
+  };
 
-    return (
-      <Modal
-        visible={visible}
-        animationType="slide" // scivola dal basso come un pannello nativo
-        presentationStyle="pageSheet"
-        onRequestClose={onClose}
-      >
-        <SafeAreaView style={styles.container}>
-          {/* Intestazione modale */}
-          <View style={styles.modalHeader}>
-            <View style={styles.titleRow}>
-              <Text style={styles.modalTitle}>Storico estrazioni</Text>
-              {/* Peso in memoria dello storico — visibile solo se c'è almeno una voce */}
-              {history.length > 0 && (
-                <Text style={styles.memorySize}>({formatSize(history)})</Text>
-              )}
-            </View>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <Text style={styles.closeBtnText}>Chiudi</Text>
-            </TouchableOpacity>
+
+  return (
+    // Modal: componente React Native che mostra una vista sopra tutto il resto.
+    // animationType="slide" → il modale sale dal basso (stile pannello nativo iOS/Android).
+    // presentationStyle="pageSheet" → su iOS usa lo stile "foglio" con bordi arrotondati.
+    // onRequestClose → chiamata quando l'utente preme "indietro" su Android.
+    <Modal
+      visible={visible}
+      animationType="slide"
+      presentationStyle="pageSheet"
+      onRequestClose={onClose}
+    >
+      <SafeAreaView style={styles.container}>
+
+        {/* ── Intestazione del modale ── */}
+        <View style={styles.modalHeader}>
+          <View style={styles.titleRow}>
+            <Text style={styles.modalTitle}>Storico estrazioni</Text>
+            {/* Dimensione in memoria: visibile solo se c'è almeno una voce */}
+            {history.length > 0 && (
+              <Text style={styles.memorySize}>({formatSize(history)})</Text>
+            )}
           </View>
+          <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+            <Text style={styles.closeBtnText}>Chiudi</Text>
+          </TouchableOpacity>
+        </View>
 
-          {/* Bottone cancella tutto (visibile solo se c'è almeno una voce) */}
-          {history.length > 0 && (
-            <TouchableOpacity style={styles.clearAllBtn} onPress={onClearAll}>
-              <Text style={styles.clearAllText}>Cancella tutto lo storico</Text>
-            </TouchableOpacity>
-          )}
+        {/* ── Bottone "Cancella tutto" ──
+            Visibile solo se c'è almeno una voce.
+            alignSelf:"flex-end" lo spinge a destra. */}
+        {history.length > 0 && (
+          <TouchableOpacity style={styles.clearAllBtn} onPress={onClearAll}>
+            <Text style={styles.clearAllText}>Cancella tutto lo storico</Text>
+          </TouchableOpacity>
+        )}
 
-          {/* Lista delle estrazioni o messaggio vuoto */}
-          {history.length === 0 ? (
-            <View style={styles.emptyContainer}>
-              <Text style={styles.emptyText}>
-                Nessuna estrazione nello storico.
-              </Text>
-              <Text style={styles.emptySubText}>
-                Le prossime estrazioni appariranno qui.
-              </Text>
-            </View>
-          ) : (
-            <FlatList
-              data={history}
-              keyExtractor={(item) => item.id}
-              renderItem={renderEntry}
-              // Il grafico frequenze appare in cima alla lista, prima delle voci
-              ListHeaderComponent={<FrequencyChart history={history} />}
-              contentContainerStyle={styles.list}
-            />
-          )}
-        </SafeAreaView>
-      </Modal>
-    );
-  },
-);
+        {/* ── Lista o messaggio vuoto ── */}
+        {history.length === 0 ? (
+          // Se non ci sono voci, mostra un messaggio al centro della schermata
+          <View style={styles.emptyContainer}>
+            <Text style={styles.emptyText}>Nessuna estrazione nello storico.</Text>
+            <Text style={styles.emptySubText}>
+              Le prossime estrazioni appariranno qui.
+            </Text>
+          </View>
+        ) : (
+          // FlatList: renderizza solo le voci visibili sullo schermo (virtualizzazione).
+          // Molto più efficiente di una ScrollView per liste lunghe.
+          <FlatList
+            data={history}
+            keyExtractor={(item) => item.id} // id univoco di ogni voce (timestamp)
+            renderItem={renderEntry}
+            // ListHeaderComponent: renderizzato SOPRA tutti gli elementi della lista,
+            // ma DENTRO la ScrollView (scorre insieme alla lista).
+            // Qui mostriamo il FrequencyChart prima delle voci dello storico.
+            ListHeaderComponent={<FrequencyChart history={history} />}
+            contentContainerStyle={styles.list} // padding attorno alla lista
+          />
+        )}
+
+      </SafeAreaView>
+    </Modal>
+  );
+});
 
 export default HistoryModal;
 
+
+// ─── Stili ────────────────────────────────────
 const makeStyles = (theme) =>
   StyleSheet.create({
     container: {
@@ -157,7 +281,7 @@ const makeStyles = (theme) =>
     },
     titleRow: {
       flexDirection: "row",
-      alignItems: "baseline", // allinea testo di dimensioni diverse sulla stessa linea base
+      alignItems: "baseline", // allinea testi di dimensioni diverse sulla stessa linea base
       gap: 6,
     },
     modalTitle: {
@@ -167,10 +291,10 @@ const makeStyles = (theme) =>
     },
     memorySize: {
       fontSize: 12,
-      color: theme.textMuted, // stesso colore dell'index nella lista (textMuted)
+      color: theme.textMuted,
     },
     closeBtn: {
-      padding: 8,
+      padding: 8, // area toccabile più grande del solo testo
     },
     closeBtnText: {
       fontSize: 16,
@@ -178,14 +302,14 @@ const makeStyles = (theme) =>
       fontWeight: "600",
     },
     clearAllBtn: {
-      alignSelf: "flex-end",
+      alignSelf: "flex-end", // si posiziona a destra nel suo contenitore
       margin: 12,
       paddingHorizontal: 14,
       paddingVertical: 8,
       borderRadius: 8,
       backgroundColor: theme.surface,
       borderWidth: 1,
-      borderColor: theme.red,
+      borderColor: theme.red, // bordo rosso per indicare azione distruttiva
     },
     clearAllText: {
       color: theme.red,
@@ -195,6 +319,8 @@ const makeStyles = (theme) =>
     list: {
       padding: 12,
     },
+
+    // Card di ogni voce storico
     entry: {
       backgroundColor: theme.surface,
       borderRadius: 14,
@@ -202,6 +328,47 @@ const makeStyles = (theme) =>
       marginBottom: 10,
       borderWidth: 1,
       borderColor: theme.border,
+    },
+
+    // Riga input per la modifica del nome
+    nameEditRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      marginBottom: 8,
+      gap: 8,
+    },
+    nameInput: {
+      flex: 1,
+      fontSize: 14,
+      fontWeight: "600",
+      color: theme.textPrimary,
+      borderBottomWidth: 1,     // solo il bordo inferiore — stile "underline input"
+      borderBottomColor: theme.blue,
+      paddingVertical: 4,
+    },
+    nameConfirmBtn: {
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      backgroundColor: theme.blue,
+      borderRadius: 8,
+    },
+    nameConfirmText: {
+      color: "#fff",
+      fontWeight: "700",
+      fontSize: 13,
+    },
+
+    entryName: {
+      fontSize: 14,
+      fontWeight: "700",
+      color: theme.blue, // nome in blu quando presente
+      marginBottom: 6,
+    },
+    entryNamePlaceholder: {
+      fontSize: 13,
+      color: theme.textMuted,
+      fontStyle: "italic", // corsivo per il placeholder
+      marginBottom: 6,
     },
     entryHeader: {
       flexDirection: "row",
@@ -223,12 +390,14 @@ const makeStyles = (theme) =>
       marginBottom: 10,
       lineHeight: 20,
     },
+
+    // Riga azioni (Ripristina | Elimina)
     entryActions: {
       flexDirection: "row",
       gap: 10,
     },
     btn: {
-      flex: 1,
+      flex: 1,            // i due bottoni si dividono equamente lo spazio
       paddingVertical: 8,
       borderRadius: 8,
       alignItems: "center",
@@ -244,13 +413,15 @@ const makeStyles = (theme) =>
     btnRemove: {
       backgroundColor: theme.surface,
       borderWidth: 1,
-      borderColor: theme.red,
+      borderColor: theme.red, // bordo rosso, sfondo neutro — meno "aggressivo" di un pieno rosso
     },
     btnRemoveText: {
       color: theme.red,
       fontWeight: "600",
       fontSize: 13,
     },
+
+    // Stato vuoto (nessuna voce nello storico)
     emptyContainer: {
       flex: 1,
       justifyContent: "center",
